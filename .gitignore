@@ -1,7 +1,5 @@
 node_modules
 dist
 
-# source material, kept on this computer only
+# reference video, not ours to share
 *.mp4
-/unplugged.mp3
-/tania.png

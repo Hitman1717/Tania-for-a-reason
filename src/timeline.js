@@ -79,7 +79,6 @@ const CAPTIONS = [
   [0.1, 1.6, 'it started with one small thing'],
   [1.7, 3.1, 'then i kept noticing'],
   [4.6, 9, '10,000 things i like about you'],
-  [9.5, 13.8, 'move over her. every line is one of them'],
   [14.3, 16.5, 'some days i lose count'],
   [16.62, 19.6, 'then you smile'],
   [20.6, 999, 'i only stopped because the song did'],
