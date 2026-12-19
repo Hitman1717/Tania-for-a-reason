@@ -1,0 +1,70 @@
+:root {
+  --ink: #060506;
+  --paper: #f3ede6;
+  --quiet: #b3aaa3;
+  --rani: #e0146a; /* her kurta */
+  --marigold: #f26a2e; /* her dupatta */
+}
+* { box-sizing: border-box; margin: 0; }
+html, body, #root, main { height: 100%; }
+body { background: var(--ink); color: var(--paper); font-family: 'Cormorant Garamond', Georgia, serif; overflow: hidden; }
+main { position: relative; user-select: none; -webkit-user-select: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--marigold); outline-offset: 4px; }
+
+.caption {
+  position: absolute; right: 4vw; top: 50%; width: min(25vw, 24rem); translate: 0 -50%; z-index: 0;
+  font-style: italic; font-size: clamp(1.9rem, 3.3vw, 3.5rem); line-height: 1.08; text-wrap: balance;
+  pointer-events: none; opacity: 0; text-shadow: 0 0 18px var(--ink), 0 0 4px var(--ink);
+}
+.caption::before {
+  content: ''; position: absolute; inset: -6rem -7rem; z-index: -1;
+  background: radial-gradient(closest-side, rgb(6 5 6 / .9) 40%, transparent);
+}
+.caption.low { right: 0; left: 0; margin: auto; width: 82vw; top: auto; bottom: 8.5rem; translate: none; text-align: center; }
+.caption.low::before { inset: -2.5rem 0; background: radial-gradient(closest-side, rgb(6 5 6 / .95) 55%, transparent); }
+.caption.show { animation: arrive .7s cubic-bezier(.16, 1, .3, 1) forwards; }
+@keyframes arrive { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+
+footer {
+  position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; gap: 1rem;
+  padding: 4.5rem 1.5rem max(1rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(6 5 6 / .92) 62%); pointer-events: none;
+}
+footer button { width: 44px; height: 44px; padding: 10px; flex: none; pointer-events: auto; }
+footer svg { width: 24px; height: 24px; display: block; fill: currentColor; }
+footer .stroke { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.mid { flex: 1; min-width: 0; }
+.line { font-size: 1.35rem; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: lining-nums tabular-nums; }
+.line b { font-weight: 500; color: var(--quiet); margin-right: .2em; }
+.seek { height: 34px; cursor: pointer; pointer-events: auto; position: relative; }
+.seek::before, .seek i { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 2px; }
+.seek::before { background: rgb(243 237 230 / .22); }
+.seek i { background: linear-gradient(90deg, var(--rani), var(--marigold)); transform-origin: 0 50%; transform: scaleX(0); }
+
+.cover {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  padding: 0 clamp(1.5rem, 9vw, 9rem); background: var(--ink);
+  transition: opacity 1s ease, visibility 0s 1s;
+}
+.on .cover { opacity: 0; visibility: hidden; pointer-events: none; }
+.cover p { font-style: italic; font-size: clamp(1.5rem, 2.6vw, 2.4rem); color: var(--quiet); }
+.cover h1 { font-weight: 500; font-size: clamp(2.6rem, 9.4vw, 9rem); line-height: .95; letter-spacing: -.025em; margin: .12em 0 .45em; font-variant-numeric: lining-nums; }
+.begin {
+  min-height: 48px; padding: 0 0 .1em; font-style: italic; font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+  background: linear-gradient(90deg, var(--rani), var(--marigold)) 0 100% / 100% 2px no-repeat; transition: background-size .35s ease;
+}
+.begin:hover:not(:disabled) { background-size: 35% 2px; }
+.begin:disabled { color: var(--quiet); background: none; cursor: default; }
+.cover .error { color: var(--paper); max-width: 34ch; }
+
+@media (max-width: 800px), (max-aspect-ratio: 1) {
+  .caption { right: 0; left: 0; margin: auto; width: 82vw; top: auto; bottom: 8.5rem; translate: none; text-align: center; font-size: 2.1rem; }
+  .line { font-size: 1.1rem; white-space: normal; text-wrap: balance; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caption.show { animation: none; opacity: 1; }
+  .cover, .begin { transition: none; }
+}
