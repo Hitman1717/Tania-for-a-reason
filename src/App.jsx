@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createMosaic } from './mosaic.js'
-import { at, captionAt, captionText, isLow, wander, DURATION } from './timeline.js'
+import { loadTimeline } from './timeline.js'
 import { terminalAt, ROWS } from './terminal.js'
 import { NAME } from './things.js'
 
@@ -12,7 +12,8 @@ export default function App() {
   const canvas = useRef(null), audio = useRef(null)
   const countEl = useRef(null), barEl = useRef(null)
   const startedRef = useRef(false)
-  const [ready, setReady] = useState(false)
+  const [show, setShow] = useState(null) // the song and when everything happens in it
+  const ready = !!show
   const [error, setError] = useState('')
   const [started, setStarted] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -30,9 +31,9 @@ export default function App() {
       off.push(() => el.removeEventListener(ev, fn, opt))
     }
 
-    createMosaic(canvas.current).then((art) => {
+    Promise.all([createMosaic(canvas.current), loadTimeline()]).then(([art, tl]) => {
       if (dead) return
-      setReady(true)
+      setShow(tl)
       const m = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, over: false, hover: 0, lens: 0, used: 0, auto: false }
       let past = [], lastPush = 0, prev = performance.now()
       let userZoom = 1, zoom = 1, pan = [0, 0], panT = [0, 0]
@@ -76,12 +77,12 @@ export default function App() {
         prev = now
         const ease = (r) => 1 - Math.exp(-dt * r)
         const t = audio.current?.currentTime ?? 0
-        const s = at(t)
+        const s = tl.at(t)
         const w = canvas.current.clientWidth, h = canvas.current.clientHeight
 
         // Nobody touching it for a while? Let the cursor wander over her.
         const idle = !calm && startedRef.current && !audio.current.paused && userZoom === 1 && now - m.used > 4000
-        const spot = idle ? wander(t, art.stops) : null
+        const spot = idle ? tl.wander(t, art.stops) : null
         if (spot) {
           m.tx = w / 2 + ((spot[0] - 0.5) * art.aspect - cam[0]) * scale
           m.ty = h / 2 - (0.5 - spot[1] - cam[1]) * scale
@@ -142,8 +143,8 @@ export default function App() {
           countEl.current.textContent = n.toLocaleString('en-US')
           countEl.current.nextSibling.textContent = n === 1 ? ' thing' : ' things'
         }
-        if (barEl.current) barEl.current.style.transform = `scaleX(${t / DURATION})`
-        const c = startedRef.current ? captionAt(t) : -1
+        if (barEl.current) barEl.current.style.transform = `scaleX(${t / tl.duration})`
+        const c = startedRef.current ? tl.captionAt(t) : -1
         if (c !== cap) { cap = c; setCaption(c) }
         const hit = m.hover > 0.5 && s.pull > 0.6 ? art.lineAt(...mouse) : null
         const id = hit && hit.rank < s.n ? hit.rank : -1
@@ -155,7 +156,7 @@ export default function App() {
           if (id >= 0) reason = hit.text
           setLine(id < 0 ? null : { n: id + 1, text: hit.text })
         }
-        const rows = startedRef.current ? terminalAt(t, s.n, reason) : []
+        const rows = startedRef.current ? terminalAt(tl.cues, t, s.n, reason) : []
         const rk = JSON.stringify(rows)
         if (rk !== termKey) { termKey = rk; setTerm(rows) }
       }
@@ -170,7 +171,7 @@ export default function App() {
       startedRef.current = true
       setStarted(true)
       setEnded(false)
-    }).catch(() => setError('The song could not play. Check that public/song.mp3 exists, then reload.'))
+    }).catch(() => setError('The song could not play. Check the song file in public, then reload.'))
   }, [])
   const toggle = useCallback(() => (audio.current.paused ? play() : audio.current.pause()), [play])
 
@@ -188,17 +189,17 @@ export default function App() {
 
   const seek = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
-    audio.current.currentTime = clamp((e.clientX - r.left) / r.width, 0, 0.999) * DURATION
+    audio.current.currentTime = clamp((e.clientX - r.left) / r.width, 0, 0.999) * show.duration
     if (ended) play()
   }
 
   return (
     <main className={started ? 'on' : ''}>
       <canvas ref={canvas} role="img" aria-label={`A black and white portrait of ${NAME}, made of 10,000 tiny lines of text. Colour appears around the cursor.`} />
-      <audio ref={audio} src="/song.mp3" preload="auto" muted={muted}
+      <audio ref={audio} src={show?.src} preload="auto" muted={muted}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setEnded(true)} />
 
-      <p className={`caption ${caption >= 0 ? 'show' : ''} ${isLow(caption) ? 'low' : ''}`} key={caption}>{captionText(caption)}</p>
+      <p className={`caption ${caption >= 0 ? 'show' : ''} ${show?.isLow(caption) ? 'low' : ''}`} key={caption}>{show?.captionText(caption)}</p>
 
       {started && (
         <div className="terminal" aria-hidden="true" style={{ '--rows': ROWS }}>
