@@ -79,14 +79,14 @@ footer .stroke { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-lin
 
 /* Upright screens: her on top, words in the middle, terminal below. */
 @media (max-width: 800px), (max-aspect-ratio: 1) {
-  canvas { height: 56%; mask-image: linear-gradient(#000 84%, transparent); }
+  canvas { height: 54%; mask-image: linear-gradient(#000 84%, transparent); }
   .caption, .caption.low {
-    right: 0; left: 0; margin: auto; width: 90vw; top: 60.5%; bottom: auto; translate: 0 -50%;
+    right: 0; left: 0; margin: auto; width: 90vw; top: 57.8%; bottom: auto; translate: 0 -50%;
     text-align: center; font-size: clamp(1.7rem, 7.2vw, 3.6rem);
   }
   .caption::before { display: none; }
   .terminal { left: 5vw; right: 5vw; width: auto; top: 66%; bottom: auto; font-size: clamp(.68rem, 2.55vw, 1.2rem); height: calc(var(--rows) * 1.55em + 3.3rem); padding-bottom: .4rem; }
-  .line { display: none; }
+  .line { position: fixed; left: 4vw; right: 4vw; top: 62.6%; translate: 0 -50%; font-size: clamp(.95rem, 3.7vw, 1.9rem); }
   footer { padding-top: 0; background: none; }
 }
 @media (prefers-reduced-motion: reduce) {
