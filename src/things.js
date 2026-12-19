@@ -3,8 +3,16 @@
 
 export const NAME = 'Tania'
 
-// The very first line, the one the camera starts on.
-export const FIRST = 'the way you smile for no reason at all'
+// The big reasons: shown first, one at a time, in this order. The camera starts
+// on the first. Build each from a thing + a moment below so the total stays 10,000.
+export const OPENING = [
+  'the way you smile for no reason at all',
+  'your laugh in a quiet room',
+  'the way you look at me when time slows down',
+  'your voice when i need it most',
+  'how you make me brave without even knowing it',
+  'everything about you since the first day',
+]
 
 export const THINGS = `
 your smile

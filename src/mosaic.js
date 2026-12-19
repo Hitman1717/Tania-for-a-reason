@@ -1,8 +1,7 @@
 // Draws ~50,000 words on the GPU, each lit by the bit of photo behind it.
-import { makePhrases, FIRST } from './things.js'
+import { makePhrases, OPENING } from './things.js'
 
 const EM = 64, PAD = 14, CELL_H = Math.ceil(EM * 1.3) + PAD * 2
-const SMILE = [0.502, 0.445] // where the first line sits in the photo (u, v)
 const TRIM = 10 // atlas padding that is not drawn
 const LEADING = 0.98 // row pitch / font size
 const SPACE = 0.26 // between words, in ems
@@ -17,13 +16,19 @@ layout(location=3) in vec4 aUv;
 layout(location=4) in vec2 aMeta;     // rank, seed
 uniform vec2 uCam, uView, uMouse, uSmile;
 uniform float uScale, uN, uTime, uLoose, uWave, uLensR, uLensM, uLens;
-uniform float uEmPx, uColorR;
+uniform float uEmPx, uColorR, uStage, uPitch;
 uniform vec3 uTrail[${TRAIL}];
 out vec2 vUv; out vec2 vPos; out float vIn; out float vTiny; out float vNear; out float vWave;
 void main(){
-  float v = clamp((uN*1.1 - aMeta.x) / max(1.5, uN*.1), 0., 1.);
+  float v = clamp((uN + .1*max(0., uN-10.) - aMeta.x) / max(1., uN*.1), 0., 1.);
   float seed = aMeta.y;
-  vec2 home = aCenter + (aBox.xy + corner*aBox.zw) * (1. + .5*(1.-v));
+  // Up close the opening reasons stack like a poem, then fly to their places.
+  vec2 center = aCenter;
+  if (aMeta.x < ${OPENING.length}.) {
+    float row = (clamp(uN, 1., ${OPENING.length}.) - 1.)*.5 - aMeta.x;
+    center = mix(aCenter, uSmile + vec2(0., row*1.5*uPitch), uStage);
+  }
+  vec2 home = center + (aBox.xy + corner*aBox.zw) * (1. + .5*(1.-v));
   float a = seed*6.2831 + uTime*.12;
   vec2 drift = uLoose * (.02 + .075*fract(seed*37.7)) * vec2(cos(a), sin(a)*1.2);
   vec2 p = home + drift;
@@ -40,7 +45,7 @@ void main(){
   }
   vec2 c0 = (p-uCam)*uScale/(uView*.5);
   // Skip whole words only: every corner must reach the same answer.
-  vec2 mid = abs((aCenter + aBox.xy + .5*aBox.zw - uCam)*uScale/(uView*.5));
+  vec2 mid = abs((center + aBox.xy + .5*aBox.zw - uCam)*uScale/(uView*.5));
   vec2 room = 1. + (aBox.zw + uLoose*.12 + uLens*uLensR)*uScale/(uView*.5);
   if (v <= 0. || mid.x > room.x || mid.y > room.y) { gl_Position = vec4(9., 9., 0., 1.); return; }
   gl_Position = vec4(c0, 0., 1.);
@@ -76,7 +81,7 @@ void main(){
   float her = texture(uMask, uv).r;
   float L = dot(c, vec3(.3,.59,.11));
   float g = pow(clamp((L-.13)*1.62, 0., 1.), 1.3);
-  float tone = g*mix(.075, 1., her) + .03;
+  float tone = g*mix(.075, 1., her) + .03 + .035*her; // keeps dark hair visible
   tone = mix(tone, max(tone, .8), uClose);   // readable while we are close up
   tone *= .8 + .28*uEnv + .22*uPulse;
   tone += vWave*.55*mix(.35, 1., her) + (1.-vIn)*.5;
@@ -94,6 +99,20 @@ const image = (src) => new Promise((ok, no) => {
   i.onerror = () => no(new Error(`Could not load ${src}`))
   i.src = src
 })
+
+// public/local/ is git-ignored: a private photo there wins over the shared one.
+async function loadPhoto() {
+  for (const dir of ['/local', '']) {
+    try {
+      const [photo, mask, info] = await Promise.all([
+        image(`${dir}/photo.jpg`), image(`${dir}/mask.png`), fetch(`${dir}/photo.json`).then((r) => r.json()),
+      ])
+      return { photo, mask, info }
+    } catch (e) {
+      if (!dir) throw new Error('The photo could not load. Check photo.jpg, mask.png and photo.json in public.')
+    }
+  }
+}
 
 function buildAtlas(words) {
   const size = 2048, cv = document.createElement('canvas')
@@ -164,26 +183,33 @@ function typeset(source, glyphs, aspect) {
 export async function createMosaic(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
   if (!gl) throw new Error('This needs a browser with WebGL 2. Try the latest Chrome or Edge.')
-  const [photo, mask] = await Promise.all([
-    image('/photo.jpg'), image('/mask.png'), document.fonts.load(`600 ${EM}px Lora`, 'abc'),
-  ])
+  const [{ photo, mask, info }] = await Promise.all([loadPhoto(), document.fonts.load(`600 ${EM}px Lora`, 'abc')])
   const aspect = photo.width / photo.height
 
-  // Typeset once to find which line lands on her smile, then put FIRST there.
+  // Typeset, then swap the opening reasons into the spots nearest her smile.
   const phrases = makePhrases()
-  const { cv, map } = buildAtlas([...new Set([...phrases, FIRST].join(' ').split(' '))])
-  const sx = (SMILE[0] - 0.5) * aspect, sy = 0.5 - SMILE[1]
-  const dist = (l) => Math.hypot(l.x - sx, l.y - sy)
-  const spot = typeset(phrases, map, aspect).lines.reduce((b, l) => (dist(l) < dist(b) ? l : b)).text
-  const from = phrases.indexOf(FIRST), to = phrases.indexOf(spot)
-  if (from >= 0) phrases[from] = spot
-  phrases[to] = FIRST
-  const { lines, em, rows } = typeset(phrases, map, aspect)
-  const first = lines.find((l) => l.text === FIRST)
+  const { cv, map } = buildAtlas([...new Set([...phrases, ...OPENING].join(' ').split(' '))])
+  const sx = (info.smile[0] - 0.5) * aspect, sy = 0.5 - info.smile[1]
+  const swap = (a, b) => {
+    const i = phrases.indexOf(a), j = phrases.indexOf(b)
+    if (i >= 0) phrases[i] = b
+    phrases[j] = a
+  }
+  let { lines, em, rows } = typeset(phrases, map, aspect)
+  const pitch = 1 / rows
+  OPENING.forEach((text, i) => {
+    // One per row, fanning out: 0, +1, -1, +2, -2 ... so each is easy to read.
+    const y = sy + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * pitch * 1.6
+    const dist = (l) => Math.hypot(l.x - sx, (l.y - y) * 6)
+    const free = lines.filter((l) => !OPENING.slice(0, i).includes(l.text))
+    swap(text, free.reduce((b, l) => (dist(l) < dist(b) ? l : b)).text)
+    lines = typeset(phrases, map, aspect).lines
+  })
+  const first = lines.find((l) => l.text === OPENING[0])
 
   // Writing order: outwards from the first line, a little ragged.
   const rand = (i) => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) }
-  const key = (l) => (l === first ? -1 : Math.hypot(l.x - first.x, (l.y - first.y) * 1.25) * (0.72 + 0.56 * rand(l.id)))
+  const key = (l) => (OPENING.includes(l.text) ? OPENING.indexOf(l.text) - 99 : Math.hypot(l.x - first.x, (l.y - first.y) * 1.25) * (0.72 + 0.56 * rand(l.id)))
   const ordered = lines.map((l) => [key(l), l]).sort((a, b) => a[0] - b[0]).map(([, l]) => l)
   ordered.forEach((l, i) => { l.rank = i })
   const byRow = Array.from({ length: rows }, () => [])
@@ -263,6 +289,8 @@ export async function createMosaic(canvas) {
 
   return {
     aspect,
+    stops: info.stops,
+    faceX: (info.face - 0.5) * aspect,
     first,
     trailSize: TRAIL,
     // Pixels per world unit when the portrait covers the window.
@@ -294,6 +322,8 @@ export async function createMosaic(canvas) {
       f1('uEnv', s.env)
       f1('uEmPx', emPx * s.dpr)
       f1('uClose', s.close)
+      f1('uStage', s.close * s.close * (3 - 2 * s.close))
+      f1('uPitch', 1 / rows)
       trail.fill(0)
       s.trail.slice(0, TRAIL).forEach((p, i) => trail.set(p, i * 3))
       gl.uniform3fv(U('uTrail[0]'), trail)

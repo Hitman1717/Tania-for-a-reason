@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createMosaic } from './mosaic.js'
-import { at, captionAt, captionText, isLow, DURATION } from './timeline.js'
+import { at, captionAt, captionText, isLow, wander, DURATION } from './timeline.js'
 import { NAME } from './things.js'
 
 const lerp = (a, b, k) => a + (b - a) * k
@@ -31,13 +31,15 @@ export default function App() {
     createMosaic(canvas.current).then((art) => {
       if (dead) return
       setReady(true)
-      const m = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, over: false, hover: 0 }
+      const m = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, over: false, hover: 0, used: 0, auto: false }
       let past = [], lastPush = 0, prev = performance.now()
       let userZoom = 1, zoom = 1, pan = [0, 0], panT = [0, 0]
-      let cap = -1, lineId = -1
+      let cap = -1, lineId = -1, lineSince = 0
       let cam = [0, 0], scale = 1
 
       const move = (e) => {
+        m.used = performance.now()
+        m.auto = false
         if (!m.over && m.hover < 0.05) { m.x = e.clientX; m.y = e.clientY; past = [] }
         m.tx = e.clientX
         m.ty = e.clientY
@@ -53,6 +55,7 @@ export default function App() {
       // Scroll to lean in towards the cursor, double click to step back.
       on(canvas.current, 'wheel', (e) => {
         e.preventDefault()
+        m.used = performance.now()
         const next = clamp(userZoom * Math.exp(-e.deltaY * 0.0015), 1, 9)
         const dx = e.clientX - innerWidth / 2, dy = e.clientY - innerHeight / 2
         const base = scale / zoom
@@ -73,6 +76,17 @@ export default function App() {
         const s = at(t)
         const w = innerWidth, h = innerHeight
 
+        // Nobody touching it for a while? Let the cursor wander over her.
+        const idle = !calm && startedRef.current && !audio.current.paused && userZoom === 1 && now - m.used > 4000
+        const spot = idle ? wander(t, art.stops) : null
+        if (spot) {
+          m.tx = w / 2 + ((spot[0] - 0.5) * art.aspect - cam[0]) * scale
+          m.ty = h / 2 - (0.5 - spot[1] - cam[1]) * scale
+          if (!m.over && m.hover < 0.05) { m.x = m.tx; m.y = m.ty; past = [] }
+          m.over = m.auto = true
+        } else if (m.auto && !audio.current.paused) m.over = m.auto = false
+        canvas.current.style.cursor = m.auto ? 'none' : ''
+
         m.x = lerp(m.x, m.tx, ease(16))
         m.y = lerp(m.y, m.ty, ease(16))
         m.hover = lerp(m.hover, m.over && startedRef.current ? 1 : 0, ease(7))
@@ -89,7 +103,7 @@ export default function App() {
         const hx = Math.max(0, art.aspect / 2 - w / (2 * cover)), hy = Math.max(0, 0.5 - h / (2 * cover))
         const k = (1 / far - 1 / closeUp) / (1 - 1 / closeUp)
         cam = [
-          lerp(art.first.x, clamp(-0.06, -hx, hx), k) + pan[0],
+          lerp(art.first.x, clamp(art.faceX, -hx, hx), k) + pan[0],
           lerp(art.first.y, clamp(0.03, -hy, hy), k) + pan[1],
         ]
         // Never show past the edge of the portrait.
@@ -117,13 +131,23 @@ export default function App() {
           close: clamp(1 - (s.pull - 0.2) / 0.3, 0, 1),
         })
 
-        if (countEl.current) countEl.current.textContent = Math.round(s.n).toLocaleString('en-US')
+        if (countEl.current) {
+          const n = Math.max(1, Math.round(s.n))
+          countEl.current.textContent = n.toLocaleString('en-US')
+          countEl.current.nextSibling.textContent = n === 1 ? ' thing' : ' things'
+        }
         if (barEl.current) barEl.current.style.transform = `scaleX(${t / DURATION})`
         const c = startedRef.current ? captionAt(t) : -1
         if (c !== cap) { cap = c; setCaption(c) }
         const hit = m.hover > 0.5 && s.pull > 0.6 ? art.lineAt(...mouse) : null
         const id = hit && hit.rank < s.n ? hit.rank : -1
-        if (id !== lineId) { lineId = id; setLine(id < 0 ? null : { n: id + 1, text: hit.text }) }
+        // Let each reason stay long enough to read.
+        const hold = m.auto ? 1500 : 350
+        if (id !== lineId && (id < 0 || lineId < 0 || now - lineSince > hold)) {
+          lineSince = now
+          lineId = id
+          setLine(id < 0 ? null : { n: id + 1, text: hit.text })
+        }
       }
       raf = requestAnimationFrame(frame)
     }).catch((e) => !dead && setError(e.message))
@@ -174,7 +198,7 @@ export default function App() {
             </svg>
           </button>
           <div className="mid">
-            <p className="line" hidden={!!line}><b ref={countEl}>1</b> things</p>
+            <p className="line" hidden={!!line}><b ref={countEl}>1</b>{' thing'}</p>
             {line && <p className="line"><b>no. {line.n.toLocaleString('en-US')}</b> {line.text}</p>}
             <div className="seek" onClick={seek}><i ref={barEl} /></div>
           </div>

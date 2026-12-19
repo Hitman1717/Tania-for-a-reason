@@ -3,3 +3,8 @@ dist
 
 # reference video, not ours to share
 *.mp4
+
+# private photo, never push
+/noice.png
+/public/local/
+/tools/photos.local.json
