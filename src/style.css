@@ -15,7 +15,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 button:focus-visible { outline: 2px solid var(--marigold); outline-offset: 4px; }
 
 .caption {
-  position: absolute; right: 4vw; top: 50%; width: min(25vw, 24rem); translate: 0 -50%; z-index: 0;
+  position: absolute; right: 4vw; top: 36%; width: min(25vw, 24rem); translate: 0 -50%; z-index: 0;
   font-style: italic; font-size: clamp(1.9rem, 3.3vw, 3.5rem); line-height: 1.08; text-wrap: balance;
   pointer-events: none; opacity: 0; text-shadow: 0 0 18px var(--ink), 0 0 4px var(--ink);
 }
@@ -44,6 +44,23 @@ footer .stroke { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-lin
 .seek::before { background: rgb(243 237 230 / .22); }
 .seek i { background: linear-gradient(90deg, var(--rani), var(--marigold)); transform-origin: 0 50%; transform: scaleX(0); }
 
+.terminal {
+  position: absolute; right: 1.5rem; bottom: 5.4rem; width: min(27vw, 27rem); padding: .6rem .9rem .8rem; pointer-events: none;
+  height: calc(var(--rows) * 1.55em + 3.4rem); overflow: hidden;
+  font: 400 .8rem/1.55 'JetBrains Mono', Consolas, monospace; font-variant-ligatures: none;
+  background: rgb(10 8 10 / .82); border: 1px solid rgb(243 237 230 / .16); border-radius: 8px;
+}
+.terminal .bar { display: flex; gap: 6px; align-items: center; margin-bottom: .55rem; color: var(--quiet); }
+.terminal .bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--rani); }
+.terminal .bar i:nth-child(2) { background: var(--marigold); }
+.terminal .bar i:nth-child(3) { background: var(--quiet); }
+.terminal .bar span { margin-left: auto; }
+.terminal p { white-space: pre; overflow: hidden; text-overflow: ellipsis; color: var(--quiet); }
+.terminal b { font-weight: 400; color: var(--marigold); }
+.terminal .cmd, .terminal .ok, .terminal .colour { color: var(--paper); }
+.terminal .warn, .terminal .warn b { color: #ff6f9f; }
+.terminal em { display: inline-block; width: .55em; height: 1.1em; margin-left: .15em; vertical-align: -.2em; background: var(--paper); }
+
 .cover {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
   padding: 0 clamp(1.5rem, 9vw, 9rem); background: var(--ink);
@@ -60,9 +77,17 @@ footer .stroke { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-lin
 .begin:disabled { color: var(--quiet); background: none; cursor: default; }
 .cover .error { color: var(--paper); max-width: 34ch; }
 
+/* Upright screens: her on top, words in the middle, terminal below. */
 @media (max-width: 800px), (max-aspect-ratio: 1) {
-  .caption { right: 0; left: 0; margin: auto; width: 82vw; top: auto; bottom: 8.5rem; translate: none; text-align: center; font-size: 2.1rem; }
-  .line { font-size: 1.1rem; white-space: normal; text-wrap: balance; }
+  canvas { height: 56%; mask-image: linear-gradient(#000 84%, transparent); }
+  .caption, .caption.low {
+    right: 0; left: 0; margin: auto; width: 90vw; top: 60.5%; bottom: auto; translate: 0 -50%;
+    text-align: center; font-size: clamp(1.7rem, 7.2vw, 3.6rem);
+  }
+  .caption::before { display: none; }
+  .terminal { left: 5vw; right: 5vw; width: auto; top: 66%; bottom: auto; font-size: clamp(.68rem, 2.55vw, 1.2rem); height: calc(var(--rows) * 1.55em + 3.3rem); padding-bottom: .4rem; }
+  .line { display: none; }
+  footer { padding-top: 0; background: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .caption.show { animation: none; opacity: 1; }

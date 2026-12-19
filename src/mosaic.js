@@ -16,7 +16,7 @@ layout(location=3) in vec4 aUv;
 layout(location=4) in vec2 aMeta;     // rank, seed
 uniform vec2 uCam, uView, uMouse, uSmile;
 uniform float uScale, uN, uTime, uLoose, uWave, uLensR, uLensM, uLens;
-uniform float uEmPx, uColorR, uStage, uPitch;
+uniform float uEmPx, uColorR, uStage, uPitch, uHover;
 uniform vec3 uTrail[${TRAIL}];
 out vec2 vUv; out vec2 vPos; out float vIn; out float vTiny; out float vNear; out float vWave;
 void main(){
@@ -26,7 +26,7 @@ void main(){
   vec2 center = aCenter;
   if (aMeta.x < ${OPENING.length}.) {
     float row = (clamp(uN, 1., ${OPENING.length}.) - 1.)*.5 - aMeta.x;
-    center = mix(aCenter, uSmile + vec2(0., row*1.5*uPitch), uStage);
+    center = mix(aCenter, uCam + vec2(0., row*1.5*uPitch + .05*uView.y/uScale), uStage);
   }
   vec2 home = center + (aBox.xy + corner*aBox.zw) * (1. + .5*(1.-v));
   float a = seed*6.2831 + uTime*.12;
@@ -55,7 +55,7 @@ void main(){
 
   vPos = p - drift;
   float near = 0.;
-  if (uLens > .01) for (int i=0;i<${TRAIL};i++){
+  if (uHover > .01) for (int i=0;i<${TRAIL};i++){
     float k = uTrail[i].z;
     near = max(near, k*(1.-smoothstep(.45, 1., distance(vPos, uTrail[i].xy)/(uColorR*(.55+.45*k)))));
   }
@@ -73,7 +73,7 @@ out vec4 o;
 void main(){
   // From afar, ink bleeds a little so she reads as a picture.
   float ink = texture(uAtlas, vUv, -.4).r;
-  ink = min(1., ink*mix(1.05, 3.2, vTiny) + .22*vTiny);
+  ink = min(1., ink*mix(1.05, 3.2, vTiny) + .22*vTiny*vTiny*vTiny);
   // The photo is read where the word is drawn, so the lens enlarges
   // the words without bending her face.
   vec2 uv = vec2(vPos.x/uAspect+.5, .5-vPos.y);
@@ -314,7 +314,8 @@ export async function createMosaic(canvas) {
       f1('uTime', s.time)
       f1('uLoose', s.loose)
       f1('uWave', s.wave)
-      f1('uLens', s.hover)
+      f1('uLens', s.lens)
+      f1('uHover', s.hover)
       f1('uLensR', (s.radius * 0.75) / s.scale)
       f1('uLensM', Math.min(2.6, Math.max(1, 17 / emPx)))
       f1('uColorR', (s.radius * 1.25) / s.scale)

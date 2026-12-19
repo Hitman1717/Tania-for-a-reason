@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createMosaic } from './mosaic.js'
 import { at, captionAt, captionText, isLow, wander, DURATION } from './timeline.js'
+import { terminalAt, ROWS } from './terminal.js'
 import { NAME } from './things.js'
 
 const lerp = (a, b, k) => a + (b - a) * k
@@ -19,6 +20,7 @@ export default function App() {
   const [muted, setMuted] = useState(false)
   const [caption, setCaption] = useState(-1)
   const [line, setLine] = useState(null)
+  const [term, setTerm] = useState([])
 
   useEffect(() => {
     let raf = 0, dead = false
@@ -31,10 +33,10 @@ export default function App() {
     createMosaic(canvas.current).then((art) => {
       if (dead) return
       setReady(true)
-      const m = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, over: false, hover: 0, used: 0, auto: false }
+      const m = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, over: false, hover: 0, lens: 0, used: 0, auto: false }
       let past = [], lastPush = 0, prev = performance.now()
       let userZoom = 1, zoom = 1, pan = [0, 0], panT = [0, 0]
-      let cap = -1, lineId = -1, lineSince = 0
+      let cap = -1, lineId = -1, lineSince = 0, reason = '', termKey = ''
       let cam = [0, 0], scale = 1
 
       const move = (e) => {
@@ -57,7 +59,8 @@ export default function App() {
         e.preventDefault()
         m.used = performance.now()
         const next = clamp(userZoom * Math.exp(-e.deltaY * 0.0015), 1, 9)
-        const dx = e.clientX - innerWidth / 2, dy = e.clientY - innerHeight / 2
+        const el = canvas.current
+        const dx = e.clientX - el.clientWidth / 2, dy = e.clientY - el.clientHeight / 2
         const base = scale / zoom
         panT = next === 1 ? [0, 0] : [
           pan[0] + dx / scale - dx / (base * next),
@@ -74,7 +77,7 @@ export default function App() {
         const ease = (r) => 1 - Math.exp(-dt * r)
         const t = audio.current?.currentTime ?? 0
         const s = at(t)
-        const w = innerWidth, h = innerHeight
+        const w = canvas.current.clientWidth, h = canvas.current.clientHeight
 
         // Nobody touching it for a while? Let the cursor wander over her.
         const idle = !calm && startedRef.current && !audio.current.paused && userZoom === 1 && now - m.used > 4000
@@ -91,9 +94,12 @@ export default function App() {
         m.y = lerp(m.y, m.ty, ease(16))
         m.hover = lerp(m.hover, m.over && startedRef.current ? 1 : 0, ease(7))
 
+        // Wandering only brings colour; magnifying is for a real hand, so her face stays clear.
+        m.lens = lerp(m.lens, m.auto ? 0 : m.hover, ease(7))
+
         // Camera: from one readable line, back to all of her.
         const cover = art.cover(w, h)
-        const closeUp = Math.min(w * 0.72, 900) / art.first.w / cover
+        const closeUp = Math.min(w * (w < 800 ? 0.86 : 0.6), 900) / art.first.w / cover
         zoom = lerp(zoom, userZoom, ease(9))
         pan = [lerp(pan[0], panT[0], ease(9)), lerp(pan[1], panT[1], ease(9))]
         const breathe = calm ? 1 : 1 + 0.018 * (1 - Math.cos(t * 0.16)) + 0.007 * s.pulse
@@ -122,7 +128,7 @@ export default function App() {
         const mouse = world(m.x, m.y)
         art.draw({
           w, h, dpr: Math.min(2, devicePixelRatio || 1),
-          cam, scale, mouse, trail, hover: m.hover, time: t,
+          cam, scale, mouse, trail, hover: m.hover, lens: m.lens, time: t,
           radius: clamp(Math.min(w, h) * 0.34, 150, 330),
           n: s.n, env: s.env,
           loose: calm ? s.loose * 0.2 : s.loose,
@@ -146,8 +152,12 @@ export default function App() {
         if (id !== lineId && (id < 0 || lineId < 0 || now - lineSince > hold)) {
           lineSince = now
           lineId = id
+          if (id >= 0) reason = hit.text
           setLine(id < 0 ? null : { n: id + 1, text: hit.text })
         }
+        const rows = startedRef.current ? terminalAt(t, s.n, reason) : []
+        const rk = JSON.stringify(rows)
+        if (rk !== termKey) { termKey = rk; setTerm(rows) }
       }
       raf = requestAnimationFrame(frame)
     }).catch((e) => !dead && setError(e.message))
@@ -189,6 +199,15 @@ export default function App() {
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setEnded(true)} />
 
       <p className={`caption ${caption >= 0 ? 'show' : ''} ${isLow(caption) ? 'low' : ''}`} key={caption}>{captionText(caption)}</p>
+
+      {started && (
+        <div className="terminal" aria-hidden="true" style={{ '--rows': ROWS }}>
+          <div className="bar"><i /><i /><i /><span>remember.js</span></div>
+          {term.map((row, i) => (
+            <p key={i} className={row.kind}><b>{row.mark}</b> {row.text}{row.caret && <em />}</p>
+          ))}
+        </div>
+      )}
 
       {started && (
         <footer>

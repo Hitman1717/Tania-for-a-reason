@@ -8,3 +8,8 @@ dist
 /noice.png
 /public/local/
 /tools/photos.local.json
+/private.png
+
+# only the songs the app uses belong here
+/*.mp3
+!/unplugged.mp3
